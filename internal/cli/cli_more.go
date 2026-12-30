@@ -10,7 +10,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"hookd/internal/config"
@@ -173,6 +176,178 @@ func generateToken() (string, error) {
 		return "", fmt.Errorf("generate token: %w", err)
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func (r *Runner) cmdStop(args []string) error {
+	fs := flag.NewFlagSet("stop", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return err
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	pidPath := config.PIDPath(dataDir)
+	b, err := os.ReadFile(pidPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("hookd is not running (no pid file at %s)", pidPath)
+		}
+		return err
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || pid <= 0 {
+		return fmt.Errorf("invalid pid file: %s", pidPath)
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		return fmt.Errorf("find process %d: %w", pid, err)
+	}
+	if err := proc.Signal(syscall.SIGTERM); err != nil {
+		_ = os.Remove(pidPath)
+		return fmt.Errorf("hookd process %d not running", pid)
+	}
+	// wait briefly for exit
+	for i := 0; i < 50; i++ {
+		if err := proc.Signal(syscall.Signal(0)); err != nil {
+			_ = os.Remove(pidPath)
+			fmt.Fprintf(r.out, "%s hookd stopped (pid=%d)\n", green("ok"), pid)
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	fmt.Fprintf(r.out, "%s stop signal sent to pid %d (still shutting down)\n", yellow("warn"), pid)
+	return nil
+}
+
+func (r *Runner) cmdService(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: hookd service <print|install|uninstall>")
+	}
+	switch args[0] {
+	case "print":
+		return r.cmdServicePrint(args[1:])
+	case "install":
+		return r.cmdServiceInstall(args[1:])
+	case "uninstall":
+		return r.cmdServiceUninstall(args[1:])
+	default:
+		return fmt.Errorf("unknown service command %q", args[0])
+	}
+}
+
+func (r *Runner) cmdServicePrint(args []string) error {
+	unit, _, err := buildServiceUnit(args)
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(r.out, unit)
+	return nil
+}
+
+func (r *Runner) cmdServiceInstall(args []string) error {
+	unit, _, err := buildServiceUnit(args)
+	if err != nil {
+		return err
+	}
+	if os.Geteuid() != 0 {
+		return errors.New("service install requires root (use sudo)")
+	}
+	const path = "/etc/systemd/system/hookd.service"
+	if err := os.WriteFile(path, []byte(unit), 0o644); err != nil {
+		return fmt.Errorf("write unit: %w", err)
+	}
+	if err := runCmd("systemctl", "daemon-reload"); err != nil {
+		return err
+	}
+	if err := runCmd("systemctl", "enable", "--now", "hookd"); err != nil {
+		return err
+	}
+	fmt.Fprintf(r.out, "%s hookd service installed (%s)\n", green("ok"), path)
+	fmt.Fprintln(r.out, "check: systemctl status hookd")
+	return nil
+}
+
+func (r *Runner) cmdServiceUninstall(args []string) error {
+	if os.Geteuid() != 0 {
+		return errors.New("service uninstall requires root (use sudo)")
+	}
+	_ = runCmd("systemctl", "disable", "--now", "hookd")
+	if err := os.Remove("/etc/systemd/system/hookd.service"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove unit: %w", err)
+	}
+	if err := runCmd("systemctl", "daemon-reload"); err != nil {
+		return err
+	}
+	fmt.Fprintln(r.out, green("ok")+" hookd service removed")
+	return nil
+}
+
+func buildServiceUnit(args []string) (string, string, error) {
+	fs := flag.NewFlagSet("service", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	user := fs.String("user", "", "service user (default: current user)")
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	listen := fs.String("listen", "", "listen address")
+	workers := fs.Int("workers", 0, "workers")
+	bin := fs.String("bin", "", "hookd binary path")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return "", "", err
+	}
+	u := strings.TrimSpace(*user)
+	if u == "" {
+		u = os.Getenv("SUDO_USER")
+	}
+	if u == "" {
+		u = os.Getenv("USER")
+	}
+	if u == "" {
+		u = "root"
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	cfg, err := config.LoadAppConfig(dataDir)
+	if err != nil {
+		// fallback to defaults if no config
+		cfg = config.DefaultAppConfig()
+	}
+	if strings.TrimSpace(*listen) != "" {
+		cfg.Listen = *listen
+	}
+	if *workers > 0 {
+		cfg.Workers = *workers
+	}
+	binPath := strings.TrimSpace(*bin)
+	if binPath == "" {
+		exe, err := os.Executable()
+		if err == nil {
+			binPath = exe
+		} else {
+			binPath = "/usr/local/bin/hookd"
+		}
+	}
+	unit := fmt.Sprintf(`[Unit]
+Description=hookd webhook runner
+After=network.target
+
+[Service]
+Type=simple
+User=%s
+Group=%s
+Environment=HOOKD_DATA_DIR=%s
+ExecStart=%s serve --listen %s --workers %d --data-dir %s
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+`, u, u, dataDir, binPath, cfg.Listen, cfg.Workers, dataDir)
+	return unit, binPath, nil
+}
+
+func runCmd(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
 }
 
 func reorderArgs(args []string, boolFlags map[string]bool) []string {

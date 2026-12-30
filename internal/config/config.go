@@ -78,6 +78,7 @@ func JobLogPath(dataDir, jobID string) string {
 	return filepath.Join(dataDir, "logs", "jobs", jobID+".log")
 }
 func DBPath(dataDir string) string { return filepath.Join(dataDir, "hookd.db") }
+func PIDPath(dataDir string) string { return filepath.Join(dataDir, "hookd.pid") }
 
 func ValidateHookName(name string) error {
 	if strings.TrimSpace(name) == "" {

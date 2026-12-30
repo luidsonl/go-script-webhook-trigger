@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -41,6 +42,8 @@ func Run(args []string, out, errOut io.Writer) error {
 		return nil
 	case "serve":
 		return r.cmdServe(args[1:])
+	case "stop":
+		return r.cmdStop(args[1:])
 	case "hook":
 		return r.cmdHook(args[1:])
 	case "job":
@@ -49,6 +52,8 @@ func Run(args []string, out, errOut io.Writer) error {
 		return r.cmdLogs(args[1:])
 	case "config":
 		return r.cmdConfig(args[1:])
+	case "service":
+		return r.cmdService(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
@@ -58,7 +63,8 @@ func (r *Runner) printUsage() {
 	fmt.Fprintln(r.out, `hookd - webhook script trigger
 
 Usage:
-  hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>]
+  hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
+  hookd stop [--data-dir <path>]
 
   hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
   hookd hook list [--data-dir <path>]
@@ -73,7 +79,11 @@ Usage:
   hookd logs [<hook-name>] [--job <id>] [-f|--follow] [--tail N] [--data-dir <path>]
 
   hookd config show [--data-dir <path>]
-  hookd config set <key> <value> [--data-dir <path>]   (keys: listen, port, workers)`)
+  hookd config set <key> <value> [--data-dir <path>]   (keys: listen, port, workers)
+
+  hookd service print [--user <name>] [--data-dir <path>] [--listen <addr>] [--workers N] [--bin <path>]
+  hookd service install [--user <name>] [--data-dir <path>] [--listen <addr>] [--workers N] [--bin <path>]   (requires root)
+  hookd service uninstall   (requires root)`)
 }
 
 func (r *Runner) cmdServe(args []string) error {
@@ -82,7 +92,9 @@ func (r *Runner) cmdServe(args []string) error {
 	listen := fs.String("listen", "", "listen address (host:port)")
 	workers := fs.Int("workers", 0, "number of workers")
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+	detach := fs.Bool("d", false, "run detached in background")
+	detachLong := fs.Bool("detach", false, "run detached in background")
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"d": true, "detach": true})); err != nil {
 		return err
 	}
 	dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -103,6 +115,10 @@ func (r *Runner) cmdServe(args []string) error {
 		return err
 	}
 
+	if (*detach || *detachLong) && os.Getenv("HOOKD_DETACHED") != "1" {
+		return r.detachServe(dataDir, cfg)
+	}
+
 	st, err := store.Open(dataDir)
 	if err != nil {
 		return err
@@ -113,6 +129,13 @@ func (r *Runner) cmdServe(args []string) error {
 		return err
 	}
 	defer logger.Close()
+
+	if os.Getenv("HOOKD_DETACHED") != "1" {
+		if err := writePIDFile(config.PIDPath(dataDir)); err != nil {
+			return err
+		}
+	}
+	defer removePIDFile(config.PIDPath(dataDir))
 
 	q := queue.New(cfg.Workers, 100)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -155,6 +178,80 @@ func (r *Runner) cmdServe(args []string) error {
 	logger.Info("shutdown complete")
 	fmt.Fprintln(r.out, green("stopped"))
 	return nil
+}
+
+func (r *Runner) detachServe(dataDir string, cfg config.AppConfig) error {
+	if err := checkPIDFile(config.PIDPath(dataDir)); err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve executable: %w", err)
+	}
+	logFile, err := os.OpenFile(config.DaemonLogPath(dataDir), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("open daemon log: %w", err)
+	}
+	defer logFile.Close()
+
+	cmd := exec.Command(exe, "serve", "--listen", cfg.Listen, "--workers", fmt.Sprintf("%d", cfg.Workers), "--data-dir", dataDir)
+	cmd.Env = append(os.Environ(), "HOOKD_DETACHED=1")
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	cmd.Stdin = nil
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("start detached serve: %w", err)
+	}
+	if err := os.WriteFile(config.PIDPath(dataDir), []byte(fmt.Sprintf("%d\n", cmd.Process.Pid)), 0o600); err != nil {
+		_ = cmd.Process.Kill()
+		return fmt.Errorf("write pid file: %w", err)
+	}
+	fmt.Fprintf(r.out, "%s hookd started in background (pid=%d, listen=%s, data=%s)\n", green("ok"), cmd.Process.Pid, cfg.Listen, dataDir)
+	fmt.Fprintf(r.out, "logs: %s\n", config.DaemonLogPath(dataDir))
+	fmt.Fprintf(r.out, "stop: hookd stop --data-dir %s\n", dataDir)
+	return nil
+}
+
+func checkPIDFile(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	pidStr := strings.TrimSpace(string(b))
+	pid, err := strconv.Atoi(pidStr)
+	if err != nil || pid <= 0 {
+		return nil
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		return nil
+	}
+	if err := proc.Signal(syscall.Signal(0)); err == nil {
+		return fmt.Errorf("hookd already running (pid %d). stop it first or use a different --data-dir", pid)
+	}
+	return nil
+}
+
+func writePIDFile(path string) error {
+	if err := checkPIDFile(path); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(fmt.Sprintf("%d\n", os.Getpid())), 0o600)
+}
+
+func removePIDFile(path string) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	pidStr := strings.TrimSpace(string(b))
+	if pid, err := strconv.Atoi(pidStr); err == nil && pid == os.Getpid() {
+		_ = os.Remove(path)
+	}
 }
 
 func (r *Runner) cmdHook(args []string) error {

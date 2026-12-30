@@ -77,7 +77,8 @@ Response (`202 Accepted`):
 ## CLI
 
 ```text
-hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>]
+hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
+hookd stop [--data-dir <path>]
 
 hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
 hookd hook list [--data-dir <path>]
