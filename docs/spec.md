@@ -53,7 +53,7 @@ hookd job inspect <job-id> [--data-dir <path>]
 hookd logs [<hook-name>] [--job <id>] [-f|--follow] [--tail N] [--data-dir <path>]
 
 hookd config show [--data-dir <path>]
-hookd config set <key> <value> [--data-dir <path>]   # keys: listen, workers
+hookd config set <key> <value> [--data-dir <path>]   # keys: listen, port, workers
 ```
 
 Notes:
