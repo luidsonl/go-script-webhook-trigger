@@ -15,23 +15,34 @@ It listens for HTTP `POST` webhook calls, validates a per-hook bearer token, enq
 - SQLite metadata/index for hooks/jobs (not for log content)
 - JSON app config (`listen`, `workers`)
 
-## Build
+## Install
+
+Requirements: Go 1.22+.
 
 ```bash
 go build -o hookd ./cmd/hookd
+mkdir -p "$HOME/.local/bin"
+install -m 0755 hookd "$HOME/.local/bin/hookd"
+```
+
+Make sure `$HOME/.local/bin` is in your `PATH`.
+
+```bash
+# check
+hookd
 ```
 
 ## Quick start
 
 ```bash
 # 1) Create a hook (prints token once)
-./hookd hook create demo --data-dir ./data
+hookd hook create demo --data-dir ./data
 
 # 2) Edit the script (opens $EDITOR, fallback nano)
-./hookd hook edit demo --data-dir ./data
+hookd hook edit demo --data-dir ./data
 
 # 3) Start the daemon
-./hookd serve --data-dir ./data --listen 127.0.0.1:6767 --workers 1
+hookd serve --data-dir ./data --listen 127.0.0.1:6767 --workers 1
 
 # 4) Trigger it
 curl -i -X POST http://127.0.0.1:6767/hooks/demo \
@@ -140,9 +151,9 @@ App config (`config.json`):
 Manage config:
 
 ```bash
-./hookd config show --data-dir ./data
-./hookd config set port 6767 --data-dir ./data
-./hookd config set workers 2 --data-dir ./data
+hookd config show --data-dir ./data
+hookd config set port 6767 --data-dir ./data
+hookd config set workers 2 --data-dir ./data
 ```
 
 ## systemd (example)
