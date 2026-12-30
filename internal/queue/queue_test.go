@@ -249,3 +249,24 @@ func TestQueueStopIsIdempotent(t *testing.T) {
 	}()
 	recvTimeout(t, done, "second Stop to return")
 }
+
+func TestQueueEnqueueFullReturnsErrQueueFull(t *testing.T) {
+	q := queue.New(1, 1)
+	block := make(chan struct{})
+	started := make(chan struct{}, 1)
+	q.Start(context.Background())
+	if err := q.Enqueue(queue.Job{ID: "running", Run: func(context.Context) { started <- struct{}{}; <-block }}); err != nil {
+		t.Fatalf("enqueue running: %v", err)
+	}
+	<-started
+	// buffer size 1: this fills the buffer
+	if err := q.Enqueue(queue.Job{ID: "buffered", Run: func(context.Context) {}}); err != nil {
+		t.Fatalf("enqueue buffered: %v", err)
+	}
+	err := q.Enqueue(queue.Job{ID: "overflow", Run: func(context.Context) {}})
+	if !errors.Is(err, queue.ErrQueueFull) {
+		t.Fatalf("expected ErrQueueFull, got %v", err)
+	}
+	close(block)
+	q.Stop()
+}

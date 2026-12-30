@@ -123,8 +123,12 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request) {
 		s.executeJob(ctx, job, runReq)
 	}})
 	if err != nil {
-		_ = s.store.UpdateJobStatus(context.Background(), jobID, model.JobStatusFailed, nil, "queue not accepting jobs", nil, ptrTime(time.Now().UTC()), nil)
-		s.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "queue not accepting jobs"})
+		msg := "queue not accepting jobs"
+		if errors.Is(err, queue.ErrQueueFull) {
+			msg = "queue is full"
+		}
+		_ = s.store.UpdateJobStatus(context.Background(), jobID, model.JobStatusFailed, nil, msg, nil, ptrTime(time.Now().UTC()), nil)
+		s.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": msg})
 		return
 	}
 

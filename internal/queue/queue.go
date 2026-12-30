@@ -50,14 +50,20 @@ func (q *Queue) Start(ctx context.Context) {
 	}
 }
 
+var ErrQueueFull = errors.New("queue is full")
+
 func (q *Queue) Enqueue(job Job) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.closed {
 		return ErrQueueClosed
 	}
-	q.ch <- job
-	return nil
+	select {
+	case q.ch <- job:
+		return nil
+	default:
+		return ErrQueueFull
+	}
 }
 
 // Stop stops accepting new jobs and waits for queued/running jobs to finish.
