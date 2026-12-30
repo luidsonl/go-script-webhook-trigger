@@ -67,8 +67,6 @@ hookd config show [--data-dir <path>]
 hookd config set <key> <value> [--data-dir <path>]   # keys: listen, port, workers
 ```
 
-Note: flags should be placed before positional args (e.g. `--data-dir ... demo`).
-
 ## Webhook request format
 
 ### Plain payload (no script args)

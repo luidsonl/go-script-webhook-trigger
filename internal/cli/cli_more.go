@@ -25,7 +25,7 @@ func (r *Runner) cmdLogs(args []string) error {
 	tail := fs.Int("tail", 200, "number of lines from end")
 	jobID := fs.String("job", "", "job id")
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, map[string]bool{"f": true, "follow": true})); err != nil {
 		return err
 	}
 	dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -67,7 +67,7 @@ func (r *Runner) cmdConfig(args []string) error {
 		fs := flag.NewFlagSet("config show", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		dataDirFlag := fs.String("data-dir", "", "data directory")
-		if err := fs.Parse(args[1:]); err != nil {
+		if err := fs.Parse(reorderArgs(args[1:], nil)); err != nil {
 			return err
 		}
 		dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -84,7 +84,7 @@ func (r *Runner) cmdConfig(args []string) error {
 		fs := flag.NewFlagSet("config set", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		dataDirFlag := fs.String("data-dir", "", "data directory")
-		if err := fs.Parse(args[1:]); err != nil {
+		if err := fs.Parse(reorderArgs(args[1:], nil)); err != nil {
 			return err
 		}
 		rest := fs.Args()
@@ -173,6 +173,47 @@ func generateToken() (string, error) {
 		return "", fmt.Errorf("generate token: %w", err)
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func reorderArgs(args []string, boolFlags map[string]bool) []string {
+	if len(args) == 0 {
+		return args
+	}
+	var flags []string
+	var pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") && a != "-" {
+			name := a
+			if strings.HasPrefix(name, "--") {
+				name = name[2:]
+			} else {
+				name = name[1:]
+			}
+			if eq := strings.Index(name, "="); eq >= 0 {
+				name = name[:eq]
+				flags = append(flags, a)
+				continue
+			}
+			if boolFlags[name] || boolFlags[a] {
+				flags = append(flags, a)
+				continue
+			}
+			// non-bool flag: consume next as value if present
+			flags = append(flags, a)
+			if i+1 < len(args) {
+				i++
+				flags = append(flags, args[i])
+			}
+			continue
+		}
+		pos = append(pos, a)
+	}
+	return append(flags, pos...)
 }
 
 func maskToken(tok string) string {

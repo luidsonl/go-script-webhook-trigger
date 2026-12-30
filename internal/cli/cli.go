@@ -82,7 +82,7 @@ func (r *Runner) cmdServe(args []string) error {
 	listen := fs.String("listen", "", "listen address (host:port)")
 	workers := fs.Int("workers", 0, "number of workers")
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -185,7 +185,7 @@ func (r *Runner) cmdHookCreate(args []string) error {
 	token := fs.String("token", "", "token (optional, generated if empty)")
 	timeoutStr := fs.String("timeout", "", "script timeout (e.g. 30s, 5m)")
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
@@ -244,7 +244,7 @@ func (r *Runner) cmdHookList(args []string) error {
 	fs := flag.NewFlagSet("hook list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -273,7 +273,7 @@ func (r *Runner) cmdHookInspect(args []string) error {
 	fs := flag.NewFlagSet("hook inspect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
@@ -303,7 +303,7 @@ func (r *Runner) cmdHookRemove(args []string) error {
 	fs := flag.NewFlagSet("hook rm", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
@@ -334,7 +334,7 @@ func (r *Runner) cmdHookEdit(args []string) error {
 	fs := flag.NewFlagSet("hook edit", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
@@ -365,7 +365,7 @@ func (r *Runner) cmdHookRotateToken(args []string) error {
 	fs := flag.NewFlagSet("hook rotate-token", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
@@ -410,7 +410,7 @@ func (r *Runner) cmdJobList(args []string) error {
 	hook := fs.String("hook", "", "filter by hook name")
 	limit := fs.Int("limit", 20, "max jobs")
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	dataDir := config.ResolveDataDir(*dataDirFlag)
@@ -447,7 +447,7 @@ func (r *Runner) cmdJobInspect(args []string) error {
 	fs := flag.NewFlagSet("job inspect", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dataDirFlag := fs.String("data-dir", "", "data directory")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
