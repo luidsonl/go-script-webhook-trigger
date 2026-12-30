@@ -23,7 +23,7 @@ Download the latest binary for your OS/arch from GitHub Releases, then install i
 
 ```bash
 # example: linux amd64
-curl -L -o hookd https://github.com/<owner>/<repo>/releases/latest/download/hookd_linux_amd64
+curl -L -o hookd https://github.com/luidsonl/go-script-webhook-trigger/releases/latest/download/hookd_linux_amd64
 chmod +x hookd
 mkdir -p "$HOME/.local/bin"
 install -m 0755 hookd "$HOME/.local/bin/hookd"
