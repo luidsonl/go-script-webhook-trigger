@@ -51,6 +51,9 @@ hookd job list [--hook <name>] [--limit N] [--data-dir <path>]
 hookd job inspect <job-id> [--data-dir <path>]
 
 hookd logs [<hook-name>] [--job <id>] [-f|--follow] [--tail N] [--data-dir <path>]
+
+hookd config show [--data-dir <path>]
+hookd config set <key> <value> [--data-dir <path>]   # keys: listen, workers
 ```
 
 Notes:
@@ -78,6 +81,7 @@ Notes:
   - Removes hook metadata/config. (Implementation may keep or remove script/logs; default: remove hook script dir but keep job logs/history for audit, with a clear message.)
 
 - `hookd serve`
+  - Loads app config (`config.json`) from data dir (defaults if missing).
   - Loads hooks from data dir.
   - Starts HTTP server (plain HTTP).
   - Starts worker pool.
@@ -238,6 +242,7 @@ Suggested layout:
 
 ```text
 <data_dir>/
+  config.json                      # app config (listen, workers)
   hookd.db                         # SQLite metadata/index (hooks, jobs)
   logs/
     daemon.log                     # daemon log file (append)
