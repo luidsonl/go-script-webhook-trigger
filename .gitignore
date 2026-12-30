@@ -1,0 +1,16 @@
+# Binaries
+/hookd
+/hookd-*
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binaries / coverage
+*.test
+*.out
+cover.out
+
+# Local data
+/.hookd-data/
