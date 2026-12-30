@@ -38,7 +38,6 @@ hookd
 Available release assets follow this pattern:
 - `hookd_linux_amd64` / `hookd_linux_arm64`
 - `hookd_darwin_amd64` / `hookd_darwin_arm64`
-- `hookd_windows_amd64.exe` / `hookd_windows_arm64.exe`
 
 ### Option 2 — Build from source
 
