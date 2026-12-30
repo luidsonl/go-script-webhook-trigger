@@ -17,10 +17,14 @@ It listens for HTTP `POST` webhook calls, validates a per-hook bearer token, enq
 
 ## Install
 
-Requirements: Go 1.22+.
+### Option 1 — Download binary (recommended)
+
+Download the latest binary for your OS/arch from GitHub Releases, then install it:
 
 ```bash
-go build -o hookd ./cmd/hookd
+# example: linux amd64
+curl -L -o hookd https://github.com/<owner>/<repo>/releases/latest/download/hookd_linux_amd64
+chmod +x hookd
 mkdir -p "$HOME/.local/bin"
 install -m 0755 hookd "$HOME/.local/bin/hookd"
 ```
@@ -28,8 +32,22 @@ install -m 0755 hookd "$HOME/.local/bin/hookd"
 Make sure `$HOME/.local/bin` is in your `PATH`.
 
 ```bash
-# check
 hookd
+```
+
+Available release assets follow this pattern:
+- `hookd_linux_amd64` / `hookd_linux_arm64`
+- `hookd_darwin_amd64` / `hookd_darwin_arm64`
+- `hookd_windows_amd64.exe` / `hookd_windows_arm64.exe`
+
+### Option 2 — Build from source
+
+Requirements: Go 1.22+.
+
+```bash
+go build -o hookd ./cmd/hookd
+mkdir -p "$HOME/.local/bin"
+install -m 0755 hookd "$HOME/.local/bin/hookd"
 ```
 
 ## Quick start
