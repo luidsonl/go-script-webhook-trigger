@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -21,6 +22,10 @@ import (
 )
 
 func (r *Runner) cmdLogs(args []string) error {
+	// subcommand: clear
+	if len(args) > 0 && args[0] == "clear" {
+		return r.cmdLogsClear(args[1:])
+	}
 	fs := flag.NewFlagSet("logs", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	follow := fs.Bool("f", false, "follow output")
@@ -58,7 +63,58 @@ func (r *Runner) cmdLogs(args []string) error {
 	} else {
 		path = config.DaemonLogPath(dataDir)
 	}
-	return tailFile(path, *tail, *follow || *followLong, r.out)
+	if *follow || *followLong {
+		return tailFile(path, *tail, true, r.out)
+	}
+	return openInNanoReadOnly(path)
+}
+
+func (r *Runner) cmdLogsClear(args []string) error {
+	fs := flag.NewFlagSet("logs clear", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return err
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	// clear daemon log
+	daemon := config.DaemonLogPath(dataDir)
+	_ = os.MkdirAll(filepath.Dir(daemon), 0o700)
+	if err := os.WriteFile(daemon, []byte{}, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("clear daemon log: %w", err)
+	}
+	// clear job logs
+	jobsDir := filepath.Join(dataDir, "logs", "jobs")
+	entries, err := os.ReadDir(jobsDir)
+	if err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			_ = os.Remove(filepath.Join(jobsDir, e.Name()))
+		}
+	}
+	fmt.Fprintf(r.out, "%s logs cleared (%s)\n", green("ok"), filepath.Join(dataDir, "logs"))
+	return nil
+}
+
+func openInNanoReadOnly(path string) error {
+	// ensure file exists so nano opens cleanly
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("log file not found: %s", path)
+		}
+		return err
+	}
+	editor := "nano"
+	cmd := exec.Command(editor, "-v", path)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("open nano: %w", err)
+	}
+	return nil
 }
 
 func (r *Runner) cmdConfig(args []string) error {
