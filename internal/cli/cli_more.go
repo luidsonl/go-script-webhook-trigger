@@ -219,6 +219,30 @@ func (r *Runner) cmdStop(args []string) error {
 	return nil
 }
 
+func (r *Runner) cmdRestart(args []string) error {
+	fs := flag.NewFlagSet("restart", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	listen := fs.String("listen", "", "listen address (host:port)")
+	workers := fs.Int("workers", 0, "number of workers")
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return err
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	// stop if running
+	_ = r.cmdStop([]string{"--data-dir", dataDir})
+	// small wait for port/file cleanup
+	time.Sleep(200 * time.Millisecond)
+	serveArgs := []string{"-d", "--data-dir", dataDir}
+	if strings.TrimSpace(*listen) != "" {
+		serveArgs = append(serveArgs, "--listen", *listen)
+	}
+	if *workers > 0 {
+		serveArgs = append(serveArgs, "--workers", fmt.Sprintf("%d", *workers))
+	}
+	return r.cmdServe(serveArgs)
+}
+
 func (r *Runner) cmdStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

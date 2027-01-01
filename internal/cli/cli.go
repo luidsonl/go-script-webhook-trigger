@@ -46,6 +46,8 @@ func Run(args []string, out, errOut io.Writer) error {
 		return r.cmdStop(args[1:])
 	case "status":
 		return r.cmdStatus(args[1:])
+	case "restart":
+		return r.cmdRestart(args[1:])
 	case "version":
 		return r.cmdVersion(args[1:])
 	case "update":
@@ -71,6 +73,7 @@ func (r *Runner) printUsage() {
 Usage:
   hookd serve [--listen 0.0.0.0:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
   hookd stop [--data-dir <path>]
+  hookd restart [--listen <addr>] [--workers N] [--data-dir <path>]
   hookd status [--data-dir <path>]
 
   hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
