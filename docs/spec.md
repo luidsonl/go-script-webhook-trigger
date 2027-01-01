@@ -38,7 +38,7 @@ Binary name: `hookd`
 ### 5.1 Commands
 
 ```text
-hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>]
+hookd serve [--listen 0.0.0.0:6767] [--workers 1] [--data-dir <path>]
 
 hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
 hookd hook list [--data-dir <path>]
@@ -129,19 +129,19 @@ Examples:
 
 ```bash
 # No args, plain webhook payload piped to stdin
-curl -X POST http://127.0.0.1:6767/hooks/deploy \
+curl -X POST http://0.0.0.0:6767/hooks/deploy \
   -H 'Authorization: Bearer <token>' \
   -H 'Content-Type: application/json' \
   -d '{"action":"push","repo":"demo"}'
 
 # Args + payload
-curl -X POST http://127.0.0.1:6767/hooks/deploy \
+curl -X POST http://0.0.0.0:6767/hooks/deploy \
   -H 'Authorization: Bearer <token>' \
   -H 'Content-Type: application/json' \
   -d '{"args":["prod","v1"],"payload":{"action":"push"}}'
 
 # Args only (empty stdin)
-curl -X POST http://127.0.0.1:6767/hooks/deploy \
+curl -X POST http://0.0.0.0:6767/hooks/deploy \
   -H 'Authorization: Bearer <token>' \
   -H 'Content-Type: application/json' \
   -d '{"args":["prod","v1"]}'
@@ -356,7 +356,7 @@ Recommended Go choices:
 
 1. `hookd hook create demo` creates a real `run.sh` on disk and prints a token once.
 2. `hookd hook edit demo` opens the script in `$EDITOR` or `nano`.
-3. `hookd serve --listen 127.0.0.1:6767 --workers 1` starts and listens.
+3. `hookd serve --listen 0.0.0.0:6767 --workers 1` starts and listens.
 4. A valid `POST /hooks/demo` with bearer token returns `202` and a `job_id`.
 5. The script receives args/stdin per the envelope rule and runs as a real shell script.
 6. Invalid token returns `401` and does not execute the script.

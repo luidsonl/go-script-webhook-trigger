@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DefaultListen  = "127.0.0.1:6767"
+	DefaultListen  = "0.0.0.0:6767"
 	DefaultWorkers = 1
 	MaxBodyBytes   = int64(10 * 1024 * 1024)
 )

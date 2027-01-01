@@ -219,6 +219,51 @@ func (r *Runner) cmdStop(args []string) error {
 	return nil
 }
 
+func (r *Runner) cmdStatus(args []string) error {
+	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return err
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	cfg, _ := config.LoadAppConfig(dataDir)
+	pidPath := config.PIDPath(dataDir)
+	b, err := os.ReadFile(pidPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintf(r.out, "status: %s\n", red("stopped"))
+			fmt.Fprintf(r.out, "listen: %s\n", cfg.Listen)
+			fmt.Fprintf(r.out, "data:   %s\n", dataDir)
+			return nil
+		}
+		return err
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || pid <= 0 {
+		fmt.Fprintf(r.out, "status: %s (invalid pid file)\n", red("stopped"))
+		fmt.Fprintf(r.out, "listen: %s\n", cfg.Listen)
+		fmt.Fprintf(r.out, "data:   %s\n", dataDir)
+		return nil
+	}
+	proc, err := os.FindProcess(pid)
+	running := false
+	if err == nil {
+		if err := proc.Signal(syscall.Signal(0)); err == nil {
+			running = true
+		}
+	}
+	if running {
+		fmt.Fprintf(r.out, "status: %s (pid=%d)\n", green("running"), pid)
+	} else {
+		fmt.Fprintf(r.out, "status: %s (stale pid file)\n", red("stopped"))
+	}
+	fmt.Fprintf(r.out, "listen: %s\n", cfg.Listen)
+	fmt.Fprintf(r.out, "pid:    %d\n", pid)
+	fmt.Fprintf(r.out, "data:   %s\n", dataDir)
+	return nil
+}
+
 func (r *Runner) cmdService(args []string) error {
 	if len(args) == 0 {
 		return errors.New("usage: hookd service <print|install|uninstall>")

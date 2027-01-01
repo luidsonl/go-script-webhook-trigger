@@ -59,7 +59,7 @@ hookd hook create demo --data-dir ./data
 hookd hook edit demo --data-dir ./data
 
 # 3) Start the daemon
-hookd serve --data-dir ./data --listen 127.0.0.1:6767 --workers 1
+hookd serve --data-dir ./data --listen 0.0.0.0:6767 --workers 1
 
 # 4) Trigger it
 curl -i -X POST http://127.0.0.1:6767/hooks/demo \
@@ -77,8 +77,9 @@ Response (`202 Accepted`):
 ## CLI
 
 ```text
-hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
+hookd serve [--listen 0.0.0.0:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
 hookd stop [--data-dir <path>]
+hookd status [--data-dir <path>]
 
 hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
 hookd hook list [--data-dir <path>]
@@ -161,7 +162,7 @@ App config (`config.json`):
 
 ```json
 {
-  "listen": "127.0.0.1:6767",
+  "listen": "0.0.0.0:6767",
   "workers": 1
 }
 ```
@@ -188,7 +189,7 @@ Type=simple
 User=hookd
 Group=hookd
 Environment=HOOKD_DATA_DIR=/var/lib/hookd
-ExecStart=/usr/local/bin/hookd serve --listen 127.0.0.1:6767 --workers 1
+ExecStart=/usr/local/bin/hookd serve --listen 0.0.0.0:6767 --workers 1
 Restart=on-failure
 RestartSec=2
 

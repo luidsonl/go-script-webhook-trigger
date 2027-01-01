@@ -106,7 +106,7 @@ func TestValidateWorkers(t *testing.T) {
 }
 
 func TestConstants(t *testing.T) {
-	if DefaultListen != "127.0.0.1:6767" {
+	if DefaultListen != "0.0.0.0:6767" {
 		t.Fatalf("DefaultListen = %q", DefaultListen)
 	}
 	if DefaultWorkers != 1 {

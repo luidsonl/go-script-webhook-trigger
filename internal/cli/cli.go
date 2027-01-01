@@ -44,6 +44,12 @@ func Run(args []string, out, errOut io.Writer) error {
 		return r.cmdServe(args[1:])
 	case "stop":
 		return r.cmdStop(args[1:])
+	case "status":
+		return r.cmdStatus(args[1:])
+	case "version":
+		return r.cmdVersion(args[1:])
+	case "update":
+		return r.cmdUpdate(args[1:])
 	case "hook":
 		return r.cmdHook(args[1:])
 	case "job":
@@ -63,8 +69,9 @@ func (r *Runner) printUsage() {
 	fmt.Fprintln(r.out, `hookd - webhook script trigger
 
 Usage:
-  hookd serve [--listen 127.0.0.1:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
+  hookd serve [--listen 0.0.0.0:6767] [--workers 1] [--data-dir <path>] [-d|--detach]
   hookd stop [--data-dir <path>]
+  hookd status [--data-dir <path>]
 
   hookd hook create <name> [--token <token>] [--timeout <duration>] [--data-dir <path>]
   hookd hook list [--data-dir <path>]
@@ -72,6 +79,7 @@ Usage:
   hookd hook rm <name> [--data-dir <path>]
   hookd hook edit <name> [--data-dir <path>]
   hookd hook rotate-token <name> [--data-dir <path>]
+  hookd hook token <name> [--data-dir <path>]
 
   hookd job list [--hook <name>] [--limit N] [--data-dir <path>]
   hookd job inspect <job-id> [--data-dir <path>]
@@ -80,6 +88,9 @@ Usage:
 
   hookd config show [--data-dir <path>]
   hookd config set <key> <value> [--data-dir <path>]   (keys: listen, port, workers)
+
+  hookd version
+  hookd update
 
   hookd service print [--user <name>] [--data-dir <path>] [--listen <addr>] [--workers N] [--bin <path>]
   hookd service install [--user <name>] [--data-dir <path>] [--listen <addr>] [--workers N] [--bin <path>]   (requires root)
@@ -271,6 +282,8 @@ func (r *Runner) cmdHook(args []string) error {
 		return r.cmdHookEdit(args[1:])
 	case "rotate-token":
 		return r.cmdHookRotateToken(args[1:])
+	case "token":
+		return r.cmdHookToken(args[1:])
 	default:
 		return fmt.Errorf("unknown hook command %q", args[0])
 	}
@@ -484,6 +497,30 @@ func (r *Runner) cmdHookRotateToken(args []string) error {
 	}
 	fmt.Fprintf(r.out, "%s token for %s\n", green("rotated"), name)
 	fmt.Fprintf(r.out, "token: %s\n", tok)
+	return nil
+}
+
+func (r *Runner) cmdHookToken(args []string) error {
+	fs := flag.NewFlagSet("hook token", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dataDirFlag := fs.String("data-dir", "", "data directory")
+	if err := fs.Parse(reorderArgs(args, nil)); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: hookd hook token <name>")
+	}
+	dataDir := config.ResolveDataDir(*dataDirFlag)
+	st, err := store.Open(dataDir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	h, err := st.GetHook(context.Background(), fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(r.out, h.Token)
 	return nil
 }
 
