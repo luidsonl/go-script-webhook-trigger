@@ -139,7 +139,11 @@ func (r *Runner) cmdServe(args []string) error {
 		return err
 	}
 	defer st.Close()
-	logger, err := logging.NewDaemonLogger(dataDir, os.Stdout)
+	var logStdout io.Writer = os.Stdout
+	if os.Getenv("HOOKD_DETACHED") == "1" {
+		logStdout = nil // stdout already redirected to daemon log file
+	}
+	logger, err := logging.NewDaemonLogger(dataDir, logStdout)
 	if err != nil {
 		return err
 	}
